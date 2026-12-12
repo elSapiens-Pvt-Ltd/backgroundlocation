@@ -22,7 +22,7 @@ context: |
 rules:
   proposal:
     - State what is out of scope and which owner decisions the change rests on.
-    - Mark the change SENSITIVE or not, with the reason.
+    - Mark the change SENSITIVE or not, with the reason. A SENSITIVE change, or one whose design or cause is unknown, is applied and reviewed with the main session on Opus (`/model opus`); say so in the proposal.
     - Separate verified facts from assumptions, and name the capabilities and regression risks affected.
   specs:
     - One requirement per behaviour. Scenarios use concrete integer figures, including the refusal and the boundary case.
@@ -43,6 +43,7 @@ operations:
   apply:
     guidance:
       - 'Brief subagents with the line "OpenSpec change: <name>, tasks <n-m>", not a retyped plan.'
+      - 'Model check first (the main session runs on Sonnet by default): if the proposal says SENSITIVE, or the design or cause is unknown, tell the owner to run `/model opus` before the first edit and to switch back after the change. Agents keep their own tier (builder and reviewer are Opus).'
       - Read the approved specs and the existing tests before editing; ask the owner when a requirement is unclear and never change an approved requirement silently.
       - Confirm the expected failing test before the production edit, then write the minimum code, then refactor only while green.
       - Run only the affected tests while working; the full suite runs once at merge.

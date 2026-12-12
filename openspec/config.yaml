@@ -1,0 +1,77 @@
+schema: spec-driven
+
+# Shared base for every repo and the store. Source of truth: ~/.claude/openspec/base-config.yaml.
+# Change it there, then run ~/.claude/bin/openspec-bootstrap --force <repo>. Do not drift a repo's copy by hand.
+
+context: |
+  Every task is an OpenSpec change before any code (owner rule 12 Dec 2026, no exceptions). A small task gets a small change: a few lines per artifact, never padded.
+  A change touching one repo lives in that repo's openspec/. A change that spans repos or alters a shared contract (gRPC/proto, pricing and tax rules, party terms) lives in the store elsapiens-specs (--store elsapiens-specs); each repo then gets a small child change that links to it.
+  elSapiens apps share contracts. A change that touches another app's contract names that app and the contract file.
+  Amounts are integer paise, never floats. Tax and MRP rules are written as numeric scenarios.
+  A change is SENSITIVE when it touches money, tax, ledger, auth, security, schema or migration, concurrency, or a public API. Say so in the proposal.
+  Migration numbers are assigned at merge (next free number, no gaps, merged in number order): specs and tasks say "next free number", never a fixed one.
+  Owner decisions live in the Claude Doc and are mirrored in docs/handover/<topic>.md. Proposals and designs cite decision ids (PC-, D-, S-, K-, O-). Specs record agreed behaviour, not open questions.
+  Nothing is pushed, published to npm, deployed or read from production without the owner's go.
+  Facts not checked against code or production are written as "Not verified".
+  Test-first (owner decision T1, 12 Dec 2026): a change to logic, data, money, permissions or an API is built RED, GREEN, REFACTOR. The test is written first, run, and seen failing for the behavioural reason (a missing dependency or a typo is not a valid RED). Layout, copy and styling changes have no failing test; their evidence is a screenshot or a manual check recorded in the task.
+  Legacy code is characterized before it is changed: a test pins the approved current behaviour first. A suspected bug is recorded for the owner, not locked into a test.
+  Tests are never deleted, skipped or weakened to get a pass. A task is checked off only when its evidence exists. No change is archived with a failing required check.
+  Where the app has tenants (org_id, workspace), every spec that reads or writes tenant data has a scenario that another tenant cannot see or change it.
+  Approved specs define intended behaviour; existing code is evidence of today's behaviour, not of the requirement.
+
+rules:
+  proposal:
+    - State what is out of scope and which owner decisions the change rests on.
+    - Mark the change SENSITIVE or not, with the reason.
+    - Separate verified facts from assumptions, and name the capabilities and regression risks affected.
+  specs:
+    - One requirement per behaviour. Scenarios use concrete integer figures, including the refusal and the boundary case.
+    - Use SHALL or MUST for mandatory behaviour, and Given/When/Then scenarios a test can check.
+    - Cover the negative, boundary and failure cases, and the tenant-isolation and authorization case where it applies.
+    - For a SENSITIVE change every rule has a scenario that fails on today's code.
+  design:
+    - List each decision with its owner id, the alternatives rejected, and what was not verified.
+    - Name the unit, integration and end-to-end tests needed, reusing the repo's existing test commands and frameworks.
+  tasks:
+    - Each task names the check that proves it (command or test) and the files it touches.
+    - For logic, data, money, permission and API tasks the failing test is its own task, before the fix; for SENSITIVE changes always.
+    - Add a characterization-test task before changing legacy behaviour, and the build, lint and type checks that apply.
+    - Each task records its evidence when done - test file and case, RED command and result, GREEN command and result, regression commands, manual check (device or screenshot), exceptions the owner approved.
+    - Slice tasks to about 100 tool calls. Mark each task builder (judgement left) or worker (spec is exact); a builder task gives an "Opus because" reason.
+
+operations:
+  apply:
+    guidance:
+      - 'Brief subagents with the line "OpenSpec change: <name>, tasks <n-m>", not a retyped plan.'
+      - Read the approved specs and the existing tests before editing; ask the owner when a requirement is unclear and never change an approved requirement silently.
+      - Confirm the expected failing test before the production edit, then write the minimum code, then refactor only while green.
+      - Run only the affected tests while working; the full suite runs once at merge.
+      - Preserve unrelated working-tree changes. Stop and report a blocker rather than bypass a test.
+      - Report evidence (command and exit code) and what was not verified.
+  archive:
+    guidance:
+      - Verify every task is complete and every scenario is satisfied, and that the required tests, build and lint pass.
+      - Do not archive with a failing required check; record any exception the owner approved.
+      - Mirror the outcome in docs/handover/<topic>.md and its index line.
+
+lifecycle:
+  actions:
+    verify-first:
+      title: Verify the code against the change
+      instructions: Run openspec-verify-change on this change and report its findings before archiving.
+    review-sensitive:
+      title: Opus review of sensitive work
+      instructions: If the proposal marks the change SENSITIVE, run the reviewer agent (Opus) on the change's diff and fix confirmed findings before the change is archived.
+    handover-mirror:
+      title: Mirror to the handover folder
+      instructions: Add the change's outcome, decisions and not-verified list to docs/handover/<topic>.md and update docs/handover/README.md.
+  triggers:
+    - on: change.apply.completed
+      action: review-sensitive
+      mode: suggest
+    - on: change.archive.before
+      action: verify-first
+      mode: suggest
+    - on: change.archive.completed
+      action: handover-mirror
+      mode: suggest
